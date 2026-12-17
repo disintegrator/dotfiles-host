@@ -30,6 +30,7 @@ hard_resource_limits = { number_of_files = 65536 }
 
 [tools]
 eza = "latest"
+fnox = "latest"
 gh = "latest"
 "github:paradigmxyz/iron-proxy" = "latest"
 gum = "latest"
