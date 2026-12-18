@@ -66,3 +66,6 @@ mkcert = "latest"
 # rendered per machine (Tailscale IP, $HOME), so the rendered output must not be shared.
 "~/.config/iron-proxy/config.yaml" = { source = "dotfiles/iron-proxy/config.yaml.tera", mode = "template" }
 "~/.config/iron-proxy/iron-ca.cnf" = { source = "dotfiles/iron-proxy/iron-ca.cnf", mode = "copy", permissions = "0600" }
+
+[history]
+exclude = ["**/*.swp"]
