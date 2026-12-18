@@ -28,8 +28,30 @@ stderr_path = "~/Library/Logs/iron-proxy.err.log"
 soft_resource_limits = { number_of_files = 10240 }
 hard_resource_limits = { number_of_files = 65536 }
 
+# Swaps the placeholder GitHub token in sandbox requests for the real one from
+# `gh auth token`, so no PAT is stored anywhere. iron-proxy calls it over a Unix
+# socket: see the grpc transform in dotfiles/iron-proxy/config.yaml.tera.
+# This is what `gh ets-iron service install` would write, declared here so mise
+# manages it next to iron-proxy. tasks/bootstrap.sh installs the extension and
+# starts the agent, because gh is installed after agents are loaded.
+[bootstrap.macos.launchd.agents.gh-ets-iron]
+program = "~/.local/share/gh/extensions/gh-ets-iron/gh-ets-iron"
+args = [
+  "serve",
+  # The shim keeps working when mise upgrades gh; the real path has the version in it.
+  "--gh-path", "{{ config_root }}/.local/share/mise/shims/gh",
+  # The placeholder the guest VMs already export as GH_TOKEN / GITHUB_TOKEN.
+  "--placeholder", "__secret_github_token",
+]
+run_at_load = true
+keep_alive = true
+throttle_interval = 30
+process_type = "Background"
+working_directory = "~"
+stdout_path = "~/Library/Logs/gh-ets-iron.log"
+stderr_path = "~/Library/Logs/gh-ets-iron.log"
+
 [tools]
-claude = "latest"
 eza = "latest"
 fnox = "latest"
 gh = "latest"
@@ -43,3 +65,6 @@ mkcert = "latest"
 # rendered per machine (Tailscale IP, $HOME), so the rendered output must not be shared.
 "~/.config/iron-proxy/config.yaml" = { source = "dotfiles/iron-proxy/config.yaml.tera", mode = "template" }
 "~/.config/iron-proxy/iron-ca.cnf" = { source = "dotfiles/iron-proxy/iron-ca.cnf", mode = "copy", permissions = "0600" }
+
+[history]
+exclude = ["**/*.swp"]

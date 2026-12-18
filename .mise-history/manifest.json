@@ -8,7 +8,9 @@
       "variants": []
     }
   ],
-  "exclude": [],
+  "exclude": [
+    "**/*.swp"
+  ],
   "recipients": [],
   "permissions": {
     "config/tasks/bootstrap.sh": 484

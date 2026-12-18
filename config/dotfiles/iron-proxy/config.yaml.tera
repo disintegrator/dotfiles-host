@@ -23,25 +23,31 @@ proxy:
 
 tls:
   mode: mitm
-  ca_cert: "{{ data_dir }}/iron-ca.crt"
-  ca_key: "{{ data_dir }}/iron-ca.key"
+  # Unquoted on purpose: mise's sync refuses a quoted templated value under ca_key as a
+  # possible secret (https://github.com/jdx/mise/issues/17127). The rendered path is valid
+  # unquoted YAML.
+  ca_cert: {{ data_dir }}/iron-ca.crt
+  ca_key: {{ data_dir }}/iron-ca.key
 
 transforms:
+  # GitHub: the gh-ets-iron agent (dev.mise.gh-ets-iron, declared in mise's config.toml)
+  # swaps the "__secret_github_token" placeholder for the token from `gh auth token`.
+  # These hosts must match its --allowed-hosts. If the agent is down, GitHub requests
+  # get a 502; if it has no token (gh not logged in), a 503.
+  - name: grpc
+    config:
+      name: "github-token"
+      target: "unix://{{ env.HOME }}/Library/Application Support/gh-ets-iron/transform.sock"
+      send_request_body: false
+      send_response_body: false
+      rules:
+        - host: "api.github.com"
+        - host: "github.com"
+        - host: "uploads.github.com"
+
   - name: secrets
     config:
       secrets:
-        - source:
-            type: env
-            var: GITHUB_TOKEN
-          replace:
-            proxy_value: "__secret_github_token"
-            match_headers: ["Authorization"]
-          rules:
-            # glob covers github.com itself plus api., uploads., codeload., ...
-            - host: "*.github.com"
-            # raw. and objects. (LFS / release assets)
-            - host: "*.githubusercontent.com"
-
         - source:
             type: env
             var: OPENROUTER_KEY
