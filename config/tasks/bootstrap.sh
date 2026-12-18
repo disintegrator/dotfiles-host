@@ -19,7 +19,7 @@ err() {
 }
 
 iron_secrets() {
-  local github_token openrouter_key
+  local openrouter_key
 
   local ca_cnf=~/.config/iron-proxy/iron-ca.cnf
   local ca_key=~/.local/share/iron-proxy/iron-ca.key
@@ -38,24 +38,64 @@ iron_secrets() {
     warn "iron-proxy CA already exists, skipping" key "$ca_key"
   fi
 
-  github_token=$(
-    gum input \
-      --password \
-      --header "GitHub PAT - allows agents to work with GitHub CLI and git"
-  ) || return 1
-
   openrouter_key=$(
     gum input \
       --password \
       --header "OpenRouter Key - allows agents to make inference requests"
   ) || return 1
 
-  mise set --global --env iron \
-    GITHUB_TOKEN="$github_token" \
-    OPENROUTER_KEY="$openrouter_key"
+  mise set --global --env iron OPENROUTER_KEY="$openrouter_key"
+}
+
+# Agents reach GitHub through iron-proxy, which gets the token from this machine's
+# gh login by way of the gh-ets-iron agent. No PAT is stored.
+github_login() {
+  # gh-ets-iron reads the stored login, so a token in the environment does not count.
+  local gh=(env -u GH_TOKEN -u GITHUB_TOKEN gh)
+
+  if "${gh[@]}" auth status --hostname github.com >/dev/null 2>&1; then
+    info "GitHub CLI already logged in"
+    return
+  fi
+  if [[ ! -t 0 ]]; then
+    err "GitHub CLI is not logged in and there is no TTY. Run 'gh auth login --expiring', then 'mise run bootstrap'."
+    return 1
+  fi
+  info "Log in to the GitHub CLI: agents use this login for gh and git"
+  # --expiring asks for a short-lived token that gh refreshes itself.
+  "${gh[@]}" auth login --hostname github.com --git-protocol https --web --expiring
+}
+
+gh_ets_iron() {
+  local extensions label
+  extensions=$(gh extension list)
+  if [[ $extensions != *disintegrator/gh-ets-iron* ]]; then
+    gh extension install disintegrator/gh-ets-iron
+    info "Installed gh extension" name gh-ets-iron
+  fi
+
+  # mise loaded the agent before gh and the extension were there, and it may have
+  # started without a login, so restart it now.
+  label=dev.mise.gh-ets-iron
+  if ! launchctl kickstart -k "gui/$(id -u)/$label" 2>/dev/null; then
+    warn "Could not restart agent; is it loaded? Run 'mise bootstrap macos launchd-agents apply'" label "$label"
+    return
+  fi
+
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if gh ets-iron status >/dev/null 2>&1; then
+      info "gh-ets-iron is serving GitHub tokens to iron-proxy"
+      return
+    fi
+    sleep 1
+  done
+  warn "gh-ets-iron is not answering; see ~/Library/Logs/gh-ets-iron.log"
 }
 
 iron_secrets
+github_login
+gh_ets_iron
 
 mkcert -install
 
