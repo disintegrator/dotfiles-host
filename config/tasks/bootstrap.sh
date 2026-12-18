@@ -84,7 +84,8 @@ gh_ets_iron() {
 
   local i
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    if gh ets-iron status >/dev/null 2>&1; then
+    # status probes with the placeholder, so it must match --placeholder in config.toml.
+    if gh ets-iron status --placeholder __secret_github_token >/dev/null 2>&1; then
       info "gh-ets-iron is serving GitHub tokens to iron-proxy"
       return
     fi
