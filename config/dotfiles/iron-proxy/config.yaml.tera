@@ -23,8 +23,9 @@ proxy:
 
 tls:
   mode: mitm
-  # Unquoted on purpose: mise's sync refuses `ca_key: "{{ ... }}"` as a possible secret
-  # (https://github.com/jdx/mise/issues/17127). The rendered path is valid unquoted YAML.
+  # Unquoted on purpose: mise's sync refuses a quoted templated value under ca_key as a
+  # possible secret (https://github.com/jdx/mise/issues/17127). The rendered path is valid
+  # unquoted YAML.
   ca_cert: {{ data_dir }}/iron-ca.crt
   ca_key: {{ data_dir }}/iron-ca.key
 
