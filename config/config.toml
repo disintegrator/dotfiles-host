@@ -34,7 +34,7 @@ hard_resource_limits = { number_of_files = 65536 }
 # Swaps the placeholder GitHub token in sandbox requests for the real one from
 # `gh auth token`, so no PAT is stored anywhere. iron-proxy calls it over a Unix
 # socket: see the grpc transform in dotfiles/iron-proxy/config.yaml.tera. Its own
-# config is dotfiles/ets-iron/config.cue.
+# config is dotfiles/ets-iron/config.cue.tera.
 # This replaces `ets-iron service install`, declared here so mise manages it next to
 # iron-proxy. tasks/bootstrap.sh restarts it, because agents are loaded before tools
 # are installed.
@@ -66,7 +66,9 @@ mkcert = { version = "latest", auto_update = true }
 # rendered per machine (Tailscale IP, $HOME), so the rendered output must not be shared.
 "~/.config/iron-proxy/config.yaml" = { source = "dotfiles/iron-proxy/config.yaml.tera", mode = "template" }
 "~/.config/iron-proxy/iron-ca.cnf" = { source = "dotfiles/iron-proxy/iron-ca.cnf", mode = "copy", permissions = "0600" }
-"~/.config/ets-iron/config.cue" = { source = "dotfiles/ets-iron/config.cue", mode = "copy" }
+# A template for the Tailscale tag of this machine's VMs: vars.tailscale_vm_tag, which
+# tasks/bootstrap.sh keeps in config.local.toml.
+"~/.config/ets-iron/config.cue" = { source = "dotfiles/ets-iron/config.cue.tera", mode = "template" }
 
 [history]
 exclude = ["**/*.swp"]

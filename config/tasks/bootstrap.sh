@@ -66,6 +66,53 @@ github_login() {
   "${gh[@]}" auth login --hostname github.com --git-protocol https --web --expiring
 }
 
+# Decides a Tailscale tag of this machine's own and keeps it in config.local.toml, which
+# is not synced. In order: the environment variable, the tag kept earlier, the answer to
+# a question, and without a terminal the default. Leaves it in the variable REPLY.
+tailscale_tag() {
+  local env_name=$1 var_name=$2 default=$3 header=$4
+  local local_config=~/.config/mise/config.local.toml kept tag
+
+  kept=$(mise config get --file "$local_config" "vars.$var_name" 2>/dev/null) || kept=
+  if [[ -n "${!env_name:-}" ]]; then
+    tag=${!env_name}
+  elif [[ -n "$kept" ]]; then
+    tag=$kept
+  elif [[ -t 0 ]]; then
+    tag=$(gum input --header "$header" --value "$default") || return 1
+  else
+    tag=$default
+  fi
+
+  tag=tag:${tag#tag:}
+  if [[ ! "$tag" =~ ^tag:[a-zA-Z][a-zA-Z0-9-]*$ ]]; then
+    err "Not a Tailscale tag: use letters, digits and dashes" value "$tag" variable "$env_name"
+    return 1
+  fi
+  if [[ "$tag" != "$kept" ]]; then
+    touch "$local_config"
+    mise config set --file "$local_config" "vars.$var_name" "$tag"
+  fi
+  info "Tailscale tag" "$var_name" "$tag"
+  REPLY=$tag
+}
+
+# To change the tags later, run this again with the variables set.
+tailscale_tags() {
+  # Tags have no "_" or ".", which user names can have.
+  local user=${USER//[^a-zA-Z0-9]/-}
+
+  tailscale_tag TAILSCALE_GATEWAY_TAG tailscale_gateway_tag "tag:gateway-$user" \
+    "Tailscale tag of this Mac"
+  gateway_tag=$REPLY
+  tailscale_tag TAILSCALE_VM_TAG tailscale_vm_tag "tag:infra-$user" \
+    "Tailscale tag of the VMs that may use GitHub through this Mac"
+  vm_tag=$REPLY
+
+  # mise rendered this before the tag was known.
+  mise dot apply --yes ~/.config/ets-iron/config.cue
+}
+
 restart_agent() {
   local label=$1
   if ! launchctl kickstart -k "gui/$(id -u)/$label" >/dev/null 2>&1; then
@@ -115,6 +162,7 @@ remove_gh_ets_iron() {
 
 iron_secrets
 github_login
+tailscale_tags
 ets_iron
 # Pick up the rendered config, the CA and the OpenRouter key.
 restart_agent dev.mise.iron-proxy
@@ -122,13 +170,13 @@ remove_gh_ets_iron
 
 mkcert -install
 
-cat <<'EOF' | gum format --type markdown
+sed -e "s/@GATEWAY_TAG@/$gateway_tag/" -e "s/@VM_TAG@/$vm_tag/" <<'EOF' | gum format --type markdown
 # Next steps
 
 ## Tailscale
 
 1. Install Tailscale: https://tailscale.com/download
-2. Log in, and give this machine the tag `tag:gateway-georges`
+2. Log in, and give this machine the tag `@GATEWAY_TAG@`
 3. Re-render the iron-proxy config with this machine's Tailscale IP and restart it:
 
   ```sh
@@ -148,7 +196,7 @@ cat <<'EOF' | gum format --type markdown
   curl -fsSL https://mise.run | sh
   ~/.local/bin/mise bootstrap --adopt disintegrator/dotfiles-guest-ubuntu
   ```
-4. Join the VM to the tailnet with the tag `tag:infra-georges`. ets-iron gives GitHub
+4. Join the VM to the tailnet with the tag `@VM_TAG@`. ets-iron gives GitHub
    access to machines with that tag only
 5. Check on this Mac that the VM is listed:
 
