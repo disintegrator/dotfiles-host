@@ -52,6 +52,7 @@ stdout_path = "~/Library/Logs/gh-ets-iron.log"
 stderr_path = "~/Library/Logs/gh-ets-iron.log"
 
 [tools]
+claude = "latest"
 eza = "latest"
 fnox = "latest"
 gh = "latest"
