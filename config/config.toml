@@ -2,6 +2,9 @@ min_version = "2026.11.14"
 
 [settings]
 tool_update.check_duration = "12h"
+# mise waits 24 hours before it installs a new release, in case it was compromised.
+# ets-iron is our own, so take its releases at once.
+minimum_release_age_excludes = ["github:disintegrator/ets-iron"]
 
 [settings.ruby]
 compile = false
