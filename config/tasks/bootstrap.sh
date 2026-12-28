@@ -75,13 +75,15 @@ restart_agent() {
 }
 
 ets_iron() {
-  # mise loaded the agent before ets-iron and gh were installed, and it does not
-  # restart it when only the config file changed, so restart it now.
+  # mise loaded the agent before ets-iron and gh were installed, so restart it now.
   restart_agent dev.mise.ets-iron
 
-  local i
+  # On a new machine Tailscale comes later (see the next steps), and until then the
+  # status fails because VMs cannot be recognised. Only the GitHub token matters here.
+  local i out
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    if ets-iron status --timeout 5s >/dev/null 2>&1; then
+    out=$(ets-iron status --timeout 5s 2>&1) || true
+    if [[ $out == *"ok    github"* ]]; then
       info "ets-iron is serving GitHub tokens to iron-proxy"
       return
     fi
@@ -126,7 +128,7 @@ cat <<'EOF' | gum format --type markdown
 ## Tailscale
 
 1. Install Tailscale: https://tailscale.com/download
-2. Log in
+2. Log in, and give this machine the tag `tag:gateway-georges`
 3. Re-render the iron-proxy config with this machine's Tailscale IP and restart it:
 
   ```sh
@@ -145,6 +147,13 @@ cat <<'EOF' | gum format --type markdown
   ```sh
   curl -fsSL https://mise.run | sh
   ~/.local/bin/mise bootstrap --adopt disintegrator/dotfiles-guest-ubuntu
+  ```
+4. Join the VM to the tailnet with the tag `tag:infra-georges`. ets-iron gives GitHub
+   access to machines with that tag only
+5. Check on this Mac that the VM is listed:
+
+  ```sh
+  ets-iron status
   ```
 EOF
 

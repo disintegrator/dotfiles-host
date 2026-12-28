@@ -34,14 +34,14 @@ hard_resource_limits = { number_of_files = 65536 }
 # Swaps the placeholder GitHub token in sandbox requests for the real one from
 # `gh auth token`, so no PAT is stored anywhere. iron-proxy calls it over a Unix
 # socket: see the grpc transform in dotfiles/iron-proxy/config.yaml.tera. Its own
-# config is dotfiles/ets-iron/config.toml.
+# config is dotfiles/ets-iron/config.cue.
 # This replaces `ets-iron service install`, declared here so mise manages it next to
 # iron-proxy. tasks/bootstrap.sh restarts it, because agents are loaded before tools
 # are installed.
 [bootstrap.macos.launchd.agents.ets-iron]
 # The shim keeps working when mise upgrades ets-iron.
 program = "~/.local/share/mise/shims/ets-iron"
-args = ["serve", "--config", "{{ config_root }}/.config/ets-iron/config.toml"]
+args = ["serve", "--config", "{{ config_root }}/.config/ets-iron/config.cue"]
 run_at_load = true
 keep_alive = true
 throttle_interval = 5
@@ -66,7 +66,7 @@ mkcert = { version = "latest", auto_update = true }
 # rendered per machine (Tailscale IP, $HOME), so the rendered output must not be shared.
 "~/.config/iron-proxy/config.yaml" = { source = "dotfiles/iron-proxy/config.yaml.tera", mode = "template" }
 "~/.config/iron-proxy/iron-ca.cnf" = { source = "dotfiles/iron-proxy/iron-ca.cnf", mode = "copy", permissions = "0600" }
-"~/.config/ets-iron/config.toml" = { source = "dotfiles/ets-iron/config.toml", mode = "copy" }
+"~/.config/ets-iron/config.cue" = { source = "dotfiles/ets-iron/config.cue", mode = "copy" }
 
 [history]
 exclude = ["**/*.swp"]

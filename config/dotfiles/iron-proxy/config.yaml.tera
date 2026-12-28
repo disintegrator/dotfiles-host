@@ -32,7 +32,7 @@ tls:
 transforms:
   # GitHub: the ets-iron agent (dev.mise.ets-iron, declared in mise's config.toml)
   # swaps the "__secret_github_token" placeholder for the token from `gh auth token`.
-  # These hosts must match the providers' in dotfiles/ets-iron/config.toml. If the agent is down, GitHub requests
+  # These hosts must match the providers' in dotfiles/ets-iron/config.cue. If the agent is down, GitHub requests
   # get a 502; if it has no token (gh not logged in), a 503.
   - name: grpc
     config:
