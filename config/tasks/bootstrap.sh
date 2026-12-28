@@ -48,9 +48,9 @@ iron_secrets() {
 }
 
 # Agents reach GitHub through iron-proxy, which gets the token from this machine's
-# gh login by way of the gh-ets-iron agent. No PAT is stored.
+# gh login by way of the ets-iron agent. No PAT is stored.
 github_login() {
-  # gh-ets-iron reads the stored login, so a token in the environment does not count.
+  # ets-iron reads the stored login, so a token in the environment does not count.
   local gh=(env -u GH_TOKEN -u GITHUB_TOKEN gh)
 
   if "${gh[@]}" auth status --hostname github.com >/dev/null 2>&1; then
@@ -66,37 +66,57 @@ github_login() {
   "${gh[@]}" auth login --hostname github.com --git-protocol https --web --expiring
 }
 
-gh_ets_iron() {
-  local extensions label
-  extensions=$(gh extension list)
-  if [[ $extensions != *disintegrator/gh-ets-iron* ]]; then
-    gh extension install disintegrator/gh-ets-iron
-    info "Installed gh extension" name gh-ets-iron
+restart_agent() {
+  local label=$1
+  if ! launchctl kickstart -k "gui/$(id -u)/$label" >/dev/null 2>&1; then
+    err "Could not restart agent; is it loaded? Run 'mise bootstrap macos launchd-agents apply'" label "$label"
+    return 1
   fi
+}
 
-  # mise loaded the agent before gh and the extension were there, and it may have
-  # started without a login, so restart it now.
-  label=dev.mise.gh-ets-iron
-  if ! launchctl kickstart -k "gui/$(id -u)/$label" 2>/dev/null; then
-    warn "Could not restart agent; is it loaded? Run 'mise bootstrap macos launchd-agents apply'" label "$label"
-    return
-  fi
+ets_iron() {
+  # mise loaded the agent before ets-iron and gh were installed, and it does not
+  # restart it when only the config file changed, so restart it now.
+  restart_agent dev.mise.ets-iron
 
   local i
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    # status probes with the placeholder, so it must match --placeholder in config.toml.
-    if gh ets-iron status --placeholder __secret_github_token >/dev/null 2>&1; then
-      info "gh-ets-iron is serving GitHub tokens to iron-proxy"
+    if ets-iron status --timeout 5s >/dev/null 2>&1; then
+      info "ets-iron is serving GitHub tokens to iron-proxy"
       return
     fi
     sleep 1
   done
-  warn "gh-ets-iron is not answering; see ~/Library/Logs/gh-ets-iron.log"
+  err "ets-iron is not working; run 'ets-iron status' and see ~/Library/Logs/ets-iron.log"
+  return 1
+}
+
+# ets-iron replaced the gh-ets-iron gh extension. mise does not unload an agent that
+# was removed from its config, so machines set up before the move need this. Runs
+# after iron-proxy has restarted with the new socket, so nothing uses the old agent.
+remove_gh_ets_iron() {
+  local label=dev.mise.gh-ets-iron extensions
+  local plist=~/Library/LaunchAgents/$label.plist
+
+  if launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then
+    launchctl bootout "gui/$(id -u)/$label"
+    info "Unloaded old agent" label "$label"
+  fi
+  rm -f "$plist"
+
+  extensions=$(gh extension list)
+  if [[ $extensions == *disintegrator/gh-ets-iron* ]]; then
+    gh extension remove ets-iron
+    info "Removed gh extension" name gh-ets-iron
+  fi
 }
 
 iron_secrets
 github_login
-gh_ets_iron
+ets_iron
+# Pick up the rendered config, the CA and the OpenRouter key.
+restart_agent dev.mise.iron-proxy
+remove_gh_ets_iron
 
 mkcert -install
 

@@ -1,0 +1,19 @@
+# Deployed by mise from ~/.config/mise/dotfiles/ets-iron/config.toml: edit it there, then run
+#   mise dot apply && launchctl kickstart -k gui/$(id -u)/dev.mise.ets-iron
+# Reference: https://github.com/disintegrator/ets-iron#configuration
+
+# launchd starts the service with a minimal PATH. The shims keep working when mise
+# upgrades a CLI; the real paths have the version in them.
+path = ["~/.local/share/mise/shims"]
+
+[[provider]]
+name        = "github"
+command     = ["gh", "auth", "token", "--hostname", "github.com"]
+# Read gh's stored login, never a token from the environment.
+unset_env   = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+# What the guest VMs export as GH_TOKEN / GITHUB_TOKEN.
+placeholder = "__secret_github_token"
+# Must match the rules of the grpc transform in dotfiles/iron-proxy/config.yaml.tera.
+hosts       = ["api.github.com", "github.com", "uploads.github.com"]
+# gh sends "token" or "bearer", git sends "basic".
+schemes     = ["bearer", "token", "basic"]
