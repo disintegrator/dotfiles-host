@@ -1,5 +1,8 @@
 min_version = "2026.11.14"
 
+[settings]
+tool_update.check_duration = "12h"
+
 [settings.ruby]
 compile = false
 
@@ -48,14 +51,14 @@ stdout_path = "~/Library/Logs/ets-iron.log"
 stderr_path = "~/Library/Logs/ets-iron.log"
 
 [tools]
-claude = "latest"
-eza = "latest"
-fnox = "latest"
-gh = "latest"
-"github:disintegrator/ets-iron" = "latest"
-"github:paradigmxyz/iron-proxy" = "latest"
-gum = "latest"
-mkcert = "latest"
+claude = { version = "latest", auto_update = true }
+eza = { version = "latest", auto_update = true }
+fnox = { version = "latest", auto_update = true }
+gh = { version = "latest", auto_update = true }
+"github:disintegrator/ets-iron" = { version = "latest", auto_update = true }
+"github:paradigmxyz/iron-proxy" = { version = "latest", auto_update = true }
+gum = { version = "latest", auto_update = true }
+mkcert = { version = "latest", auto_update = true }
 
 [dotfiles]
 "~/.config/mise" = { mode = "track" }
