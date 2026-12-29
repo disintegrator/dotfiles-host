@@ -1,5 +1,11 @@
 min_version = "2026.11.14"
 
+[settings]
+tool_update.check_duration = "12h"
+# mise waits 24 hours before it installs a new release, in case it was compromised.
+# ets-iron is our own, so take its releases at once.
+minimum_release_age_excludes = ["github:disintegrator/ets-iron"]
+
 [settings.ruby]
 compile = false
 
@@ -30,34 +36,32 @@ hard_resource_limits = { number_of_files = 65536 }
 
 # Swaps the placeholder GitHub token in sandbox requests for the real one from
 # `gh auth token`, so no PAT is stored anywhere. iron-proxy calls it over a Unix
-# socket: see the grpc transform in dotfiles/iron-proxy/config.yaml.tera.
-# This is what `gh ets-iron service install` would write, declared here so mise
-# manages it next to iron-proxy. tasks/bootstrap.sh installs the extension and
-# starts the agent, because gh is installed after agents are loaded.
-[bootstrap.macos.launchd.agents.gh-ets-iron]
-program = "~/.local/share/gh/extensions/gh-ets-iron/gh-ets-iron"
-args = [
-  "serve",
-  # The shim keeps working when mise upgrades gh; the real path has the version in it.
-  "--gh-path", "{{ config_root }}/.local/share/mise/shims/gh",
-  # The placeholder the guest VMs already export as GH_TOKEN / GITHUB_TOKEN.
-  "--placeholder", "__secret_github_token",
-]
+# socket: see the grpc transform in dotfiles/iron-proxy/config.yaml.tera. Its own
+# config is dotfiles/ets-iron/config.cue.tera.
+# This replaces `ets-iron service install`, declared here so mise manages it next to
+# iron-proxy. tasks/bootstrap.sh restarts it, because agents are loaded before tools
+# are installed.
+[bootstrap.macos.launchd.agents.ets-iron]
+# The shim keeps working when mise upgrades ets-iron.
+program = "~/.local/share/mise/shims/ets-iron"
+args = ["serve", "--config", "{{ config_root }}/.config/ets-iron/config.cue"]
 run_at_load = true
 keep_alive = true
-throttle_interval = 30
+throttle_interval = 5
 process_type = "Background"
 working_directory = "~"
-stdout_path = "~/Library/Logs/gh-ets-iron.log"
-stderr_path = "~/Library/Logs/gh-ets-iron.log"
+stdout_path = "~/Library/Logs/ets-iron.log"
+stderr_path = "~/Library/Logs/ets-iron.log"
 
 [tools]
-eza = "latest"
-fnox = "latest"
-gh = "latest"
-"github:paradigmxyz/iron-proxy" = "latest"
-gum = "latest"
-mkcert = "latest"
+claude = { version = "latest", auto_update = true }
+eza = { version = "latest", auto_update = true }
+fnox = { version = "latest", auto_update = true }
+gh = { version = "latest", auto_update = true }
+"github:disintegrator/ets-iron" = { version = "latest", auto_update = true }
+"github:paradigmxyz/iron-proxy" = { version = "latest", auto_update = true }
+gum = { version = "latest", auto_update = true }
+mkcert = { version = "latest", auto_update = true }
 
 [dotfiles]
 "~/.config/mise" = { mode = "track" }
@@ -65,6 +69,9 @@ mkcert = "latest"
 # rendered per machine (Tailscale IP, $HOME), so the rendered output must not be shared.
 "~/.config/iron-proxy/config.yaml" = { source = "dotfiles/iron-proxy/config.yaml.tera", mode = "template" }
 "~/.config/iron-proxy/iron-ca.cnf" = { source = "dotfiles/iron-proxy/iron-ca.cnf", mode = "copy", permissions = "0600" }
+# A template for the Tailscale tag of this machine's VMs: vars.tailscale_vm_tag, which
+# tasks/bootstrap.sh keeps in config.local.toml.
+"~/.config/ets-iron/config.cue" = { source = "dotfiles/ets-iron/config.cue.tera", mode = "template" }
 
 [history]
 exclude = ["**/*.swp"]
